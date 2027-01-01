@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// =============================================================================
+// Firestore Security Rules
+//
+// Principles
+//   1. Deny by default (catch-all at the bottom).
+//   2. Organization isolation: every tenant document lives under
+//      organizations/{orgId} and every rule checks the caller's membership in
+//      THAT orgId. Client-written documents must also carry
+//      organizationId == orgId.
+//   3. Roles viewer < maintainer < admin mirror domain/rbac/roles.ts.
+//   4. Security-sensitive or audited data is written only by the server
+//      (Admin SDK bypasses rules): organizations, members, invitations,
+//      repositories, scans, findings, flags, comments, patches, pull requests,
+//      usage imports, settings and audit logs.
+//   5. Organization data is written only by the server (Server Actions and
+//      background workers), which re-checks roles and writes an audit entry
+//      with every change. Clients write nothing under organizations/; the
+//      only client write is a user's own display name.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(orgId, uid) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
+    }
+
+    function isMember(orgId) {
+      return signedIn() && exists(memberPath(orgId, request.auth.uid));
+    }
+
+    function roleRank(role) {
+      return role == 'admin' ? 2
+           : role == 'maintainer' ? 1
+           : role == 'viewer' ? 0
+           : -1;
+    }
+
+    function hasRole(orgId, minimum) {
+      return isMember(orgId)
+        && roleRank(get(memberPath(orgId, request.auth.uid)).data.role) >= roleRank(minimum);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Only the listed keys changed.
+    function changesOnly(keys) {
+      return incoming().diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Document has exactly the allowed keys and at least the required ones.
+    function hasShape(required, optional) {
+      return incoming().keys().hasAll(required)
+        && incoming().keys().hasOnly(required.concat(optional));
+    }
+
+    function isServerTime(value) {
+      return value == request.time;
+    }
+
+    function isString(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isNullableString(value, max) {
+      return value == null || isString(value, 0, max);
+    }
+
+    function isStringAt(list, i, maxLength) {
+      return list.size() <= i || (list[i] is string && list[i].size() <= maxLength);
+    }
+
+    // Rules have no loops, so element checks are unrolled (max 20 items).
+    function isStringList(value, maxItems, maxLength) {
+      return value is list && value.size() <= maxItems && maxItems <= 20
+        && isStringAt(value, 0, maxLength) && isStringAt(value, 1, maxLength) && isStringAt(value, 2, maxLength) && isStringAt(value, 3, maxLength)
+        && isStringAt(value, 4, maxLength) && isStringAt(value, 5, maxLength) && isStringAt(value, 6, maxLength) && isStringAt(value, 7, maxLength)
+        && isStringAt(value, 8, maxLength) && isStringAt(value, 9, maxLength) && isStringAt(value, 10, maxLength) && isStringAt(value, 11, maxLength)
+        && isStringAt(value, 12, maxLength) && isStringAt(value, 13, maxLength) && isStringAt(value, 14, maxLength) && isStringAt(value, 15, maxLength)
+        && isStringAt(value, 16, maxLength) && isStringAt(value, 17, maxLength) && isStringAt(value, 18, maxLength) && isStringAt(value, 19, maxLength);
+    }
+
+    function belongsToOrg(orgId) {
+      return incoming().organizationId == orgId;
+    }
+
+    // --------------------------------------------------------------- users
+
+    // Profiles are created by the onUserCreated Cloud Function.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid
+        && changesOnly(['displayName', 'updatedAt'])
+        && isString(incoming().displayName, 1, 120)
+        && isServerTime(incoming().updatedAt);
+      allow create, delete: if false;
+    }
+
+    // ------------------------------------------------------- organizations
+
+    match /organizations/{orgId} {
+      allow read: if hasRole(orgId, 'viewer');
+      allow write: if false;
+
+      // Membership and roles: changed only by Server Actions that re-check the
+      // caller's role and write an audit entry in the same transaction.
+      match /members/{uid} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // Invitations store only a hash of the invite token.
+      match /invitations/{inviteId} {
+        allow read: if hasRole(orgId, 'admin');
+        allow write: if false;
+      }
+
+      // Append-only audit trail, written by the server.
+      match /auditLogs/{logId} {
+        allow read: if hasRole(orgId, 'admin');
+        allow write: if false;
+      }
+
+      // Connected repositories: an integration concern (admin, audited, server).
+      match /repositories/{repositoryId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // Scan records follow a server-enforced lifecycle.
+      match /scans/{scanId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // Settings never hold secrets, so every member may read them.
+      match /settings/{section} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // Git provider integrations: non-secret metadata only (installation id,
+      // account). Tokens are never stored. Linked/unlinked by admins via the server.
+      match /integrations/{provider} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // A member's own verified GitHub identity (no tokens). Written only by the server.
+      match /githubConnections/{uid} {
+        allow read: if (isMember(orgId) && request.auth.uid == uid) || hasRole(orgId, 'admin');
+        allow write: if false;
+      }
+
+      // Cleanup PRs: approval gate and provider calls happen on the server.
+      match /pullRequests/{pullRequestId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // Cleanup patches: generated, approved and rejected only by PatchService
+      // (validation, integrity hash and audit). Members can review the diff.
+      match /patches/{patchId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // ---- feature flags: written by scans and FlagService (curation is
+      // audited server-side). Clients may only read.
+      match /flags/{flagId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // ---- findings: created by analysis and triaged through FindingService
+      // (Server Actions), which validates transitions and permissions and writes
+      // an audit entry with every change. Clients may only read.
+      match /findings/{findingId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // ---- unused-code findings: written only by the scan worker and
+      // CodeCleanupService (accept/reject are audited server-side). Read-only for members.
+      match /codeFindings/{codeFindingId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+
+      // ---- usage imports: created and processed only by the server (Server Actions),
+      // which validates the file and owns the pending → processing → completed/failed
+      // lifecycle. Aggregates never contain raw rows or user identifiers.
+      match /usageImports/{importId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+
+        match /aggregates/{aggregateId} {
+          allow read: if hasRole(orgId, 'viewer');
+          allow write: if false;
+        }
+      }
+
+      // ---- comments: any member may discuss through CommentService (Server
+      // Actions), which checks membership and authorship and audits every
+      // change. Clients may only read.
+      match /comments/{commentId} {
+        allow read: if hasRole(orgId, 'viewer');
+        allow write: if false;
+      }
+    }
+
+    // Lets a user list their own memberships across organizations
+    // (collection-group query on members where uid == auth.uid).
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // githubInstallations/{installationId}: server-only claim that links an
+    // installation to exactly one organization. No client access (fallback deny).
+
+    // ------------------------------------------------------------ fallback
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

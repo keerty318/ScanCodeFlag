@@ -1,0 +1,7 @@
+{
+  "app": { "name": "shop", "debug": true },
+  "features": {
+    "new_checkout": true,
+    "legacy_banner": false
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "description": "Answer key for the dynamic fixture: src/index.ts loads ./formats/<name> by a computed import(), so no file or export can be proven unused, while file-local evidence (a private function nobody calls) stays strong.",
+  "findings": [
+    { "kind": "unused_file", "file": "src/formats/csv.ts", "symbol": null, "evidence": "moderate", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "a file loads code by computed name" },
+    { "kind": "unused_file", "file": "src/formats/xml.ts", "symbol": null, "evidence": "moderate", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "a file loads code by computed name" },
+    { "kind": "unused_export", "file": "src/formats/csv.ts", "symbol": "run", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "repository-wide doubt: dynamic loading" },
+    { "kind": "unused_export", "file": "src/formats/xml.ts", "symbol": "run", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "repository-wide doubt: dynamic loading" },
+    { "kind": "unused_declaration", "file": "src/formats/csv.ts", "symbol": "stale", "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "module-private and unreferenced: dynamic loading elsewhere can't reach it" },
+    { "kind": "unused_export", "file": "src/index.ts", "symbol": "load", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "entry-point file" }
+  ],
+  "mustNotBeFindings": [{ "file": "src/index.ts", "symbol": null, "why": "entry point by convention" }],
+  "referenced": [{ "file": "src/index.ts", "name": "load", "referenceCount": 1 }],
+  "limitationIncludes": "load code by computed name"
+}

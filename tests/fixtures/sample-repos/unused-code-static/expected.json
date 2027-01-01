@@ -1,0 +1,40 @@
+{
+  "description": "Answer key for the static fixture (no dynamic loading anywhere). Every finding the analysis produces must be listed here, and nothing listed in mustNotBeFindings may be reported.",
+  "findings": [
+    { "kind": "unused_import", "file": "src/index.ts", "symbol": "unusedHelper", "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "imported, never used in the file" },
+    { "kind": "unused_declaration", "file": "src/lib/money.ts", "symbol": "legacyFormat", "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "private to its module, no reference" },
+    { "kind": "unused_export", "file": "src/lib/money.ts", "symbol": "CURRENCY", "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "exported constant no file imports, no doubt applies" },
+    { "kind": "unused_export", "file": "src/lib/helpers.ts", "symbol": "unusedHelper", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "relatedIncludes": "src/index.ts", "why": "only imported by a file that never uses it" },
+    { "kind": "unused_export", "file": "src/lib/helpers.ts", "symbol": "registeredByName", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "its name appears in src/config/handlers.json (possible lookup by name)" },
+    { "kind": "unreachable_code", "file": "src/lib/greet.ts", "symbol": null, "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": null, "why": "statement after return" },
+    { "kind": "unused_file", "file": "src/orphan.ts", "symbol": null, "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "nothing imports or mentions it; Tailwind's whole-tree glob doesn't count" },
+    { "kind": "unused_export", "file": "src/orphan.ts", "symbol": "orphan", "evidence": "strong", "actionable": true, "isUsed": false, "referenceCount": 0, "why": "exported function nobody imports" },
+    { "kind": "unused_file", "file": "src/entities/user.entity.ts", "symbol": null, "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "relatedIncludes": "ormconfig.json", "why": "matched by the TypeORM entities glob and declares a decorated class" },
+    { "kind": "unused_export", "file": "src/entities/user.entity.ts", "symbol": "User", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "decorated, and loaded by a configuration glob" },
+    { "kind": "unused_file", "file": "src/services/audit.service.ts", "symbol": null, "evidence": "moderate", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "declares a decorated class (dependency injection)" },
+    { "kind": "unused_export", "file": "src/services/audit.service.ts", "symbol": "AuditService", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "decorated: may be registered by reflection" },
+    { "kind": "unused_file", "file": "src/subscribers/audit-log.ts", "symbol": null, "evidence": "moderate", "actionable": false, "isUsed": null, "referenceCount": 0, "relatedIncludes": "ormconfig.json", "why": "matched by the TypeORM subscribers glob" },
+    { "kind": "unused_export", "file": "src/subscribers/audit-log.ts", "symbol": "AuditLogSubscriber", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "its file is loaded by a configuration glob" },
+    { "kind": "unused_export", "file": "src/index.ts", "symbol": "main", "evidence": "weak", "actionable": false, "isUsed": null, "referenceCount": 0, "why": "entry-point file: its exports may be used from outside" }
+  ],
+  "mustNotBeFindings": [
+    { "file": "src/lib/money.ts", "symbol": "formatPrice", "why": "imported through the @/ tsconfig alias and used" },
+    { "file": "src/lib/money.ts", "symbol": "round", "why": "used inside its own file" },
+    { "file": "src/lib/greet.ts", "symbol": "greet", "why": "imported and used" },
+    { "file": "src/lazy/reports.ts", "symbol": "loadReports", "why": "loaded by a literal import()" },
+    { "file": "src/types.ts", "symbol": "Price", "why": "type-only import" },
+    { "file": "src/app/dashboard/page.tsx", "symbol": "handleClick", "why": "JSX event handler" },
+    { "file": "src/app/dashboard/page.tsx", "symbol": null, "why": "Next.js app router page (framework convention)" },
+    { "file": "src/entities/user.entity.ts", "symbol": "Entity", "why": "used as a decorator in its own file" },
+    { "file": "src/lib/money.ts", "symbol": null, "why": "imported" },
+    { "file": "src/lazy/reports.ts", "symbol": null, "why": "imported by import()" },
+    { "file": "tailwind.config.js", "symbol": null, "why": "tooling config convention" }
+  ],
+  "referenced": [
+    { "file": "src/lib/money.ts", "name": "formatPrice", "referencedBy": "src/index.ts", "referenceCount": 1 },
+    { "file": "src/lib/money.ts", "name": "round", "referenceCount": 1 },
+    { "file": "src/lib/greet.ts", "name": "greet", "referencedBy": "src/index.ts", "referenceCount": 1 },
+    { "file": "src/app/dashboard/page.tsx", "name": "handleClick", "referenceCount": 1 },
+    { "file": "src/lazy/reports.ts", "name": "loadReports", "referencedBy": "src/index.ts", "referenceCount": 1 }
+  ]
+}

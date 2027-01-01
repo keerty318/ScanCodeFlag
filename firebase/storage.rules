@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// Deny-by-default. Limits mirror lib/firebase/shared/storage-limits.ts.
+// Membership checks use cross-service Firestore lookups; the first deploy asks
+// you to grant Storage permission to read Firestore (see docs/firebase-setup.md).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(orgId) {
+      return /databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid);
+    }
+
+    function isMember(orgId) {
+      return signedIn() && firestore.exists(memberPath(orgId));
+    }
+
+    function roleRank(role) {
+      return role == 'admin' ? 2
+           : role == 'maintainer' ? 1
+           : role == 'viewer' ? 0
+           : -1;
+    }
+
+    function hasRole(orgId, minimum) {
+      return isMember(orgId)
+        && roleRank(firestore.get(memberPath(orgId)).data.role) >= roleRank(minimum);
+    }
+
+    function sizeUnder(mb) {
+      return request.resource.size > 0 && request.resource.size <= mb * 1024 * 1024;
+    }
+
+    // Usage logs are sent to the server and processed in memory; nothing is
+    // uploaded to Storage any more, so clients can't write (or read) here.
+    match /organizations/{orgId}/imports/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Patch change sets are rebuilt from the analysed commit and never stored;
+    // older server-written artifacts stay unreadable.
+    match /organizations/{orgId}/patches/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Optional report cache (REPORT_STORAGE=firebase): written by the server only.
+    match /organizations/{orgId}/reports/{fileName} {
+      allow read: if hasRole(orgId, 'viewer');
+      allow write: if false;
+    }
+
+    match /users/{uid}/avatar {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && sizeUnder(2)
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

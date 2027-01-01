@@ -1,0 +1,4 @@
+{
+  "name": "flag-inventory-fixture",
+  "dependencies": { "@launchdarkly/node-server-sdk": "^9.4.0", "react": "^18.3.1" }
+}

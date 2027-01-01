@@ -1,0 +1,10 @@
+.next
+node_modules
+functions/lib
+package-lock.json
+playwright-report
+test-results
+components/ui
+.next-e2e
+# Scanner fixtures: tests assert exact line numbers
+tests/fixtures

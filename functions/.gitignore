@@ -1,0 +1,4 @@
+node_modules/
+# Compiled output only. Anchored so it doesn't also ignore src/lib/.
+/lib/
+*.local

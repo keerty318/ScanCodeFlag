@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-e2e/
 /out/
 
 # production
@@ -39,3 +40,40 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# allow the documented template
+!.env.example
+
+# firebase
+.firebase/
+*-debug.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# emulator data exports (firebase emulators:export / --export-on-exit) can contain user records
+firebase-export-*/
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Service-account keys (never commit)
+firebase-service-account.json
+*-service-account*.json
+
+# Local AI development instructions
+AGENTS.md
+CLAUDE.md
+
+# Internal development notes
+docs/PROGRESS.md
+docs/implementation-plan.md
+
+# Local editor settings
+.vscode/
+.idea/
+# Tests containing credential-like fixtures
+/tests/unit/snippet-redaction.test.ts
+/tests/unit/config-files.test.ts

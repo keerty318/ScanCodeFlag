@@ -1,0 +1,5 @@
+{
+  "type": "postgres",
+  "entities": ["dist/**/*.entity.js"],
+  "subscribers": ["src/subscribers/*.ts"]
+}
